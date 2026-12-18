@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>TCN Fútbol</title>
+  <meta name="apple-mobile-web-app-title" content="TCN Fútbol">
+  <meta name="theme-color" content="#14532d">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icono-192.png">
+  <link rel="apple-touch-icon" href="icono-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+
+  <!-- Librería de Supabase (la "llave" para hablar con la base de datos) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    /* ======================= ESTILOS (colores y formas) ======================= */
+    :root {
+      --verde-oscuro: #14532d;
+      --verde: #16a34a;
+      --verde-claro: #dcfce7;
+      --fondo: #f3f6f2;
+      --texto: #1f2937;
+      --gris: #6b7280;
+      --borde: #e5e7eb;
+      --rojo: #dc2626;
+      --equipo-a: #2563eb;
+      --equipo-b: #ea580c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--fondo); color: var(--texto); font-size: 16px;
+      padding-bottom: calc(80px + env(safe-area-inset-bottom));
+    }
+    header {
+      position: sticky; top: 0; z-index: 10; background: var(--verde-oscuro); color: #fff;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; padding-top: calc(14px + env(safe-area-inset-top));
+    }
+    header h1 { margin: 0; font-size: 19px; }
+    header a { color: #fff; text-decoration: none; font-size: 14px; background: rgba(255,255,255,.15);
+      padding: 6px 10px; border-radius: 20px; }
+    main { max-width: 640px; margin: 0 auto; padding: 16px; }
+    h2 { font-size: 20px; margin: 4px 0 14px; }
+    .tarjeta { background: #fff; border-radius: 14px; padding: 14px; margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .gris { color: var(--gris); font-size: 14px; }
+    .centro { text-align: center; }
+    a.tarjeta { display: block; color: inherit; text-decoration: none; }
+
+    /* Botones */
+    button, .boton {
+      font: inherit; border: none; border-radius: 10px; padding: 12px 16px; cursor: pointer;
+      background: var(--verde); color: #fff; font-weight: 600; text-decoration: none; display: inline-block;
+    }
+    button.secundario { background: #fff; color: var(--texto); border: 1px solid var(--borde); }
+    button.peligro { background: var(--rojo); }
+    button.chico { padding: 6px 10px; font-size: 14px; }
+    button:disabled { opacity: .5; }
+    .ancho { width: 100%; }
+    input, textarea {
+      font: inherit; width: 100%; padding: 12px; border: 1px solid var(--borde); border-radius: 10px; background: #fff;
+    }
+    label { display: block; font-weight: 600; margin: 12px 0 6px; }
+    .fila { display: flex; gap: 8px; align-items: center; }
+    .fila > input { flex: 1; }
+
+    /* Selector Ganadores / Goleadores */
+    .pestanas { display: flex; background: #e2e8e0; border-radius: 12px; padding: 4px; margin-bottom: 14px; }
+    .pestanas a { flex: 1; text-align: center; padding: 10px; border-radius: 9px; color: var(--texto);
+      text-decoration: none; font-weight: 600; }
+    .pestanas a.activa { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
+    /* Tabla de ranking */
+    table { width: 100%; border-collapse: collapse; }
+    th { font-size: 12px; color: var(--gris); font-weight: 600; text-align: center; padding: 6px 2px; }
+    td { padding: 10px 2px; border-top: 1px solid var(--borde); text-align: center; }
+    td.nombre, th.nombre { text-align: left; padding-left: 4px; }
+    td.pos { width: 34px; font-weight: 700; }
+    td.fuerte { font-weight: 700; color: var(--verde-oscuro); font-size: 18px; }
+
+    /* Partidos */
+    .marcador { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .equipo { flex: 1; font-weight: 600; }
+    .equipo.b { text-align: right; }
+    .goles { font-size: 28px; font-weight: 800; min-width: 90px; text-align: center; }
+    .etiqueta { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 20px;
+      background: var(--verde-claro); color: var(--verde-oscuro); }
+    .punto-a { color: var(--equipo-a); } .punto-b { color: var(--equipo-b); }
+    .dos-columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .dos-columnas ul { list-style: none; padding: 0; margin: 8px 0 0; }
+    .dos-columnas li { padding: 6px 0; border-top: 1px solid var(--borde); }
+
+    /* Formulario de partido */
+    .tablero { position: sticky; top: 56px; z-index: 5; background: var(--verde-oscuro); color: #fff;
+      border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+    .jugador-form { display: flex; align-items: center; gap: 6px; padding: 10px 0; border-top: 1px solid var(--borde); }
+    .jugador-form .n { flex: 1; font-weight: 500; }
+    .btn-eq { width: 42px; padding: 8px 0; background: #fff; color: var(--texto); border: 2px solid var(--borde); }
+    .btn-eq.sel-a { background: var(--equipo-a); border-color: var(--equipo-a); color: #fff; }
+    .btn-eq.sel-b { background: var(--equipo-b); border-color: var(--equipo-b); color: #fff; }
+    .contador { display: flex; align-items: center; gap: 4px; }
+    .contador button { width: 34px; padding: 6px 0; background: #fff; color: var(--texto); border: 1px solid var(--borde); }
+    .contador span { min-width: 22px; text-align: center; font-weight: 700; }
+
+    /* Barra de abajo */
+    nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--borde);
+      display: flex; padding-bottom: env(safe-area-inset-bottom); z-index: 10;
+    }
+    nav a { flex: 1; text-align: center; padding: 10px 0 8px; color: var(--gris); text-decoration: none; font-size: 12px; }
+    nav a span { display: block; font-size: 22px; }
+    nav a.activa { color: var(--verde-oscuro); font-weight: 700; }
+    .flotante {
+      position: fixed; right: 18px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 11;
+      border-radius: 30px; padding: 14px 20px; box-shadow: 0 4px 12px rgba(0,0,0,.25);
+    }
+    #aviso {
+      position: fixed; left: 50%; transform: translateX(-50%); bottom: 150px; z-index: 20;
+      background: #111827; color: #fff; padding: 12px 18px; border-radius: 10px; display: none; max-width: 90%;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⚽ TCN Fútbol</h1>
+    <a href="#organizador" id="boton-organizador">🔒 Organizador</a>
+  </header>
+
+  <main id="vista"><p class="gris centro">Cargando…</p></main>
+
+  <a href="#nuevo" id="boton-nuevo" class="boton flotante" style="display:none">＋ Partido</a>
+
+  <nav>
+    <a href="#ranking" data-seccion="ranking"><span>🏆</span>Ranking</a>
+    <a href="#partidos" data-seccion="partidos"><span>📅</span>Partidos</a>
+    <a href="#jugadores" data-seccion="jugadores"><span>👥</span>Jugadores</a>
+  </nav>
+
+  <div id="aviso"></div>
+
+  <script>
+    /* =====================================================================
+       1) CONFIGURACIÓN  →  ¡SOLO TENÉS QUE CAMBIAR ESTAS DOS LÍNEAS!
+          Las sacás de Supabase > Project Settings > API Keys (ver la guía).
+       ===================================================================== */
+    const SUPABASE_URL = "https://zdyvevcnyzyiczbbemyv.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_18YTop_QLE27U2BSU7_dUA_PqMeP73a";
+
+    // Nombres de los equipos (podés cambiarlos, por ejemplo "Pecheras" y "Sin pecheras")
+    const NOMBRE_A = "Equipo A";
+    const NOMBRE_B = "Equipo B";
+
+
+    /* =====================================================================
+       2) CONEXIÓN Y AYUDANTES (no hace falta tocar nada de acá para abajo)
+       ===================================================================== */
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const vista = document.getElementById("vista");
+
+    // El PIN del organizador se guarda en este celular para no pedirlo cada vez
+    const pinGuardado = () => localStorage.getItem("pin");
+    const esOrganizador = () => !!pinGuardado();
+
+    // Evita que un nombre con símbolos raros rompa la pantalla
+    function esc(texto) {
+      return String(texto ?? "").replace(/[&<>"']/g, c =>
+        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    // Muestra un mensajito abajo por 3 segundos
+    function aviso(mensaje) {
+      const caja = document.getElementById("aviso");
+      caja.textContent = mensaje;
+      caja.style.display = "block";
+      clearTimeout(aviso.t);
+      aviso.t = setTimeout(() => (caja.style.display = "none"), 3000);
+    }
+
+    // Lee datos de la base. Si algo falla, avisa.
+    async function leer(consulta) {
+      const { data, error } = await consulta;
+      if (error) throw error;
+      return data;
+    }
+
+    // Llama a una función protegida con PIN (agregar jugador, guardar partido, etc.)
+    async function accion(nombreFuncion, parametros) {
+      const { data, error } = await db.rpc(nombreFuncion, { p_pin: pinGuardado(), ...parametros });
+      if (error) {
+        if (error.message.includes("PIN incorrecto")) {
+          localStorage.removeItem("pin");
+          actualizarEncabezado();
+        }
+        throw error;
+      }
+      return data;
+    }
+
+    function formatearFecha(iso) {
+      const [a, m, d] = iso.split("-").map(Number);
+      return new Date(a, m - 1, d).toLocaleDateString("es-AR",
+        { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    }
+
+    // Muestra "sáb, 5 dic 2026 · 20:30 hs" (si el partido no tiene hora, solo la fecha)
+    function fechaYHora(p) {
+      return formatearFecha(p.fecha) + (p.hora ? " · " + p.hora.slice(0, 5) + " hs" : "");
+    }
+
+    function horaAhora() {
+      const d = new Date();
+      return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    }
+
+    function hoy() {
+      const d = new Date();
+      d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+      return d.toISOString().slice(0, 10);
+    }
+
+    function resultadoTexto(p) {
+      if (p.goles_a > p.goles_b) return "Ganó " + NOMBRE_A;
+      if (p.goles_b > p.goles_a) return "Ganó " + NOMBRE_B;
+      return "Empate";
+    }
+
+    // Calcula la posición (si dos empatan, comparten puesto)
+    function conPosiciones(lista, valor) {
+      let anterior = null, pos = 0;
+      return lista.map((fila, i) => {
+        const v = valor(fila);
+        if (v !== anterior) { pos = i + 1; anterior = v; }
+        return { ...fila, pos };
+      });
+    }
+
+    const medalla = pos => ({ 1: "🥇", 2: "🥈", 3: "🥉" }[pos] || pos);
+
+
+    /* =====================================================================
+       3) PANTALLAS
+       ===================================================================== */
+
+    // ---------- RANKING ----------
+    async function pantallaRanking(tipo) {
+      tipo = tipo === "goleadores" ? "goleadores" : "ganadores";
+      const filas = (await leer(db.from("ranking").select("*"))).filter(f => f.jugados > 0);
+      let html = `
+        <div class="pestanas">
+          <a href="#ranking/ganadores" class="${tipo === "ganadores" ? "activa" : ""}">🏆 Ganadores</a>
+          <a href="#ranking/goleadores" class="${tipo === "goleadores" ? "activa" : ""}">⚽ Goleadores</a>
+        </div>`;
+
+      if (filas.length === 0) {
+        return html + `<div class="tarjeta centro gris">Todavía no hay partidos cargados.<br>
+          ${esOrganizador() ? "Tocá <b>＋ Partido</b> para cargar el primero." : "Cuando el organizador cargue partidos, acá vas a ver el ranking."}</div>`;
+      }
+
+      if (tipo === "ganadores") {
+        filas.sort((x, y) => y.ganados - x.ganados || (y.ganados / y.jugados) - (x.ganados / x.jugados)
+          || x.nombre.localeCompare(y.nombre));
+        const lista = conPosiciones(filas, f => f.ganados);
+        html += `<div class="tarjeta"><table>
+          <tr><th></th><th class="nombre">Jugador</th><th>PG</th><th>PJ</th><th>PE</th><th>PP</th><th>%</th></tr>
+          ${lista.map(f => `<tr>
+            <td class="pos">${medalla(f.pos)}</td><td class="nombre">${esc(f.nombre)}</td>
+            <td class="fuerte">${f.ganados}</td><td>${f.jugados}</td><td>${f.empatados}</td><td>${f.perdidos}</td>
+            <td>${Math.round(100 * f.ganados / f.jugados)}%</td></tr>`).join("")}
+        </table></div>
+        <p class="gris">PG: ganados · PJ: jugados · PE: empatados · PP: perdidos · %: efectividad</p>`;
+      } else {
+        filas.sort((x, y) => y.goles - x.goles || (y.goles / y.jugados) - (x.goles / x.jugados)
+          || x.nombre.localeCompare(y.nombre));
+        const lista = conPosiciones(filas, f => f.goles);
+        html += `<div class="tarjeta"><table>
+          <tr><th></th><th class="nombre">Jugador</th><th>Goles</th><th>PJ</th><th>Prom.</th></tr>
+          ${lista.map(f => `<tr>
+            <td class="pos">${medalla(f.pos)}</td><td class="nombre">${esc(f.nombre)}</td>
+            <td class="fuerte">${f.goles}</td><td>${f.jugados}</td>
+            <td>${(f.goles / f.jugados).toFixed(1)}</td></tr>`).join("")}
+        </table></div>
+        <p class="gris">PJ: partidos jugados · Prom.: goles por partido</p>`;
+      }
+      return html;
+    }
+
+    // ---------- LISTA DE PARTIDOS ----------
+    async function pantallaPartidos() {
+      const partidos = await leer(db.from("partidos").select("*")
+        .order("fecha", { ascending: false }).order("hora", { ascending: false, nullsFirst: false })
+        .order("id", { ascending: false }));
+      if (partidos.length === 0) {
+        return `<h2>Partidos</h2><div class="tarjeta centro gris">Todavía no hay partidos cargados.</div>`;
+      }
+      return `<h2>Partidos (${partidos.length})</h2>` + partidos.map(p => `
+        <a class="tarjeta" href="#partido/${p.id}">
+          <div class="gris">📅 ${fechaYHora(p)}</div>
+          <div class="marcador" style="margin:8px 0">
+            <div class="equipo punto-a">${esc(NOMBRE_A)}</div>
+            <div class="goles">${p.goles_a} - ${p.goles_b}</div>
+            <div class="equipo b punto-b">${esc(NOMBRE_B)}</div>
+          </div>
+          <span class="etiqueta">${resultadoTexto(p)}</span>
+          ${p.comentario ? `<div class="gris" style="margin-top:6px">💬 ${esc(p.comentario)}</div>` : ""}
+        </a>`).join("");
+    }
+
+    // ---------- DETALLE DE UN PARTIDO ----------
+    async function pantallaDetalle(id) {
+      const p = (await leer(db.from("partidos").select("*").eq("id", id)))[0];
+      if (!p) return `<div class="tarjeta">Ese partido no existe.</div>`;
+      const jugaron = await leer(db.from("participaciones")
+        .select("equipo, goles, jugadores(nombre)").eq("partido_id", id));
+      const listaEquipo = eq => jugaron.filter(j => j.equipo === eq)
+        .sort((x, y) => y.goles - x.goles || x.jugadores.nombre.localeCompare(y.jugadores.nombre))
+        .map(j => `<li>${esc(j.jugadores.nombre)} ${"⚽".repeat(Math.min(j.goles, 10))}${j.goles > 10 ? " x" + j.goles : ""}</li>`)
+        .join("");
+
+      return `
+        <p><a href="#partidos">← Volver a partidos</a></p>
+        <div class="tarjeta">
+          <div class="gris centro">📅 ${fechaYHora(p)}</div>
+          <div class="marcador" style="margin:12px 0">
+            <div class="equipo punto-a">${esc(NOMBRE_A)}</div>
+            <div class="goles">${p.goles_a} - ${p.goles_b}</div>
+            <div class="equipo b punto-b">${esc(NOMBRE_B)}</div>
+          </div>
+          <div class="centro"><span class="etiqueta">${resultadoTexto(p)}</span></div>
+          ${p.comentario ? `<p class="gris centro">💬 ${esc(p.comentario)}</p>` : ""}
+        </div>
+        <div class="tarjeta dos-columnas">
+          <div><b class="punto-a">${esc(NOMBRE_A)}</b><ul>${listaEquipo("A")}</ul></div>
+          <div><b class="punto-b">${esc(NOMBRE_B)}</b><ul>${listaEquipo("B")}</ul></div>
+        </div>
+        ${esOrganizador() ? `
+          <div class="fila">
+            <a class="boton ancho centro" href="#editar/${p.id}">✏️ Editar</a>
+            <button class="peligro ancho" onclick="borrarPartido(${p.id})">🗑️ Borrar</button>
+          </div>` : ""}`;
+    }
+
+    async function borrarPartido(id) {
+      if (!confirm("¿Seguro que querés borrar este partido? No se puede deshacer.")) return;
+      try {
+        await accion("borrar_partido", { p_id: id });
+        aviso("Partido borrado");
+        location.hash = "#partidos";
+      } catch (e) { aviso("❌ " + e.message); }
+    }
+
+    // ---------- CARGAR / EDITAR PARTIDO ----------
+    // "borrador" guarda lo que el organizador va marcando en pantalla
+    let borrador = null;
+
+    async function pantallaFormulario(id) {
+      if (!esOrganizador()) return `<div class="tarjeta">Para cargar partidos tenés que
+        <a href="#organizador">entrar como organizador</a>.</div>`;
+
+      const jugadores = await leer(db.from("jugadores").select("id, nombre").order("nombre"));
+      borrador = { id: id || null, fecha: hoy(), hora: horaAhora(), comentario: "", elegidos: {}, jugadores };
+
+      if (id) {
+        const p = (await leer(db.from("partidos").select("*").eq("id", id)))[0];
+        if (!p) return `<div class="tarjeta">Ese partido no existe.</div>`;
+        borrador.fecha = p.fecha;
+        borrador.hora = p.hora ? p.hora.slice(0, 5) : "";
+        borrador.comentario = p.comentario || "";
+        const jugaron = await leer(db.from("participaciones").select("*").eq("partido_id", id));
+        jugaron.forEach(j => (borrador.elegidos[j.jugador_id] = { equipo: j.equipo, goles: j.goles }));
+      }
+      return htmlFormulario();
+    }
+
+    function htmlFormulario() {
+      const golesDe = eq => Object.values(borrador.elegidos).filter(e => e.equipo === eq)
+        .reduce((suma, e) => suma + e.goles, 0);
+      const cantidad = eq => Object.values(borrador.elegidos).filter(e => e.equipo === eq).length;
+
+      return `
+        <h2>${borrador.id ? "Editar partido" : "Nuevo partido"}</h2>
+        <div class="tablero">
+          <div class="marcador">
+            <div class="equipo">${esc(NOMBRE_A)}<div style="font-size:12px;opacity:.8">${cantidad("A")} jugadores</div></div>
+            <div class="goles">${golesDe("A")} - ${golesDe("B")}</div>
+            <div class="equipo b">${esc(NOMBRE_B)}<div style="font-size:12px;opacity:.8">${cantidad("B")} jugadores</div></div>
+          </div>
+        </div>
+
+        <div class="tarjeta">
+          <label for="fecha" style="margin-top:0">Fecha</label>
+          <input type="date" id="fecha" value="${borrador.fecha}" oninput="borrador.fecha=this.value">
+          <label for="hora">Hora</label>
+          <input type="time" id="hora" value="${borrador.hora}" oninput="borrador.hora=this.value">
+          <label for="comentario">Comentario (opcional)</label>
+          <input id="comentario" value="${esc(borrador.comentario)}" placeholder="Ej: partidazo bajo la lluvia"
+                 oninput="borrador.comentario=this.value">
+        </div>
+
+        <div class="tarjeta">
+          <b>¿Quién jugó?</b>
+          <p class="gris" style="margin:4px 0 8px">Tocá <b class="punto-a">A</b> o <b class="punto-b">B</b> según el equipo,
+            y usá − / + para los goles.</p>
+          ${borrador.jugadores.length === 0 ? `<p class="gris">No hay jugadores. Agregá uno acá abajo.</p>` : ""}
+          ${borrador.jugadores.map(j => {
+            const e = borrador.elegidos[j.id];
+            return `<div class="jugador-form">
+              <div class="n">${esc(j.nombre)}</div>
+              ${e ? `<div class="contador">
+                  <button onclick="cambiarGoles(${j.id},-1)" aria-label="menos gol">−</button>
+                  <span>${e.goles}</span>
+                  <button onclick="cambiarGoles(${j.id},1)" aria-label="más gol">+</button>
+                </div>` : ""}
+              <button class="btn-eq ${e?.equipo === "A" ? "sel-a" : ""}" onclick="elegirEquipo(${j.id},'A')">A</button>
+              <button class="btn-eq ${e?.equipo === "B" ? "sel-b" : ""}" onclick="elegirEquipo(${j.id},'B')">B</button>
+            </div>`;
+          }).join("")}
+          <div class="fila" style="margin-top:12px">
+            <input id="nuevo-en-form" placeholder="¿Vino alguien nuevo? Nombre">
+            <button class="secundario" onclick="agregarDesdeFormulario()">Agregar</button>
+          </div>
+        </div>
+
+        <button class="ancho" id="guardar" onclick="guardarPartido()">💾 Guardar partido</button>
+        <p class="centro"><a href="${borrador.id ? "#partido/" + borrador.id : "#partidos"}">Cancelar</a></p>`;
+    }
+
+    function redibujarFormulario() { vista.innerHTML = htmlFormulario(); }
+
+    function elegirEquipo(jugadorId, equipo) {
+      const actual = borrador.elegidos[jugadorId];
+      if (actual && actual.equipo === equipo) delete borrador.elegidos[jugadorId];   // tocar de nuevo = sacarlo
+      else borrador.elegidos[jugadorId] = { equipo, goles: actual ? actual.goles : 0 };
+      redibujarFormulario();
+    }
+
+    function cambiarGoles(jugadorId, cuanto) {
+      const e = borrador.elegidos[jugadorId];
+      e.goles = Math.max(0, e.goles + cuanto);
+      redibujarFormulario();
+    }
+
+    async function agregarDesdeFormulario() {
+      const nombre = document.getElementById("nuevo-en-form").value.trim();
+      if (!nombre) return;
+      try {
+        await accion("agregar_jugador", { p_nombre: nombre });
+        borrador.jugadores = await leer(db.from("jugadores").select("id, nombre").order("nombre"));
+        aviso("Jugador agregado: " + nombre);
+        redibujarFormulario();
+      } catch (e) { aviso("❌ " + e.message); }
+    }
+
+    async function guardarPartido() {
+      const lista = Object.entries(borrador.elegidos)
+        .map(([jugador_id, e]) => ({ jugador_id: Number(jugador_id), equipo: e.equipo, goles: e.goles }));
+      if (!lista.some(j => j.equipo === "A") || !lista.some(j => j.equipo === "B")) {
+        return aviso("Elegí al menos un jugador en cada equipo");
+      }
+      if (!borrador.fecha) return aviso("Poné la fecha del partido");
+      if (!borrador.hora) return aviso("Poné la hora del partido");
+      document.getElementById("guardar").disabled = true;
+      try {
+        const id = await accion("guardar_partido", {
+          p_id: borrador.id, p_fecha: borrador.fecha, p_hora: borrador.hora, p_comentario: borrador.comentario || null, p_jugadores: lista
+        });
+        aviso("✅ Partido guardado");
+        location.hash = "#partido/" + id;
+      } catch (e) {
+        aviso("❌ " + e.message);
+        document.getElementById("guardar").disabled = false;
+      }
+    }
+
+    // ---------- JUGADORES ----------
+    async function pantallaJugadores() {
+      const filas = await leer(db.from("ranking").select("*").order("nombre"));
+      filas.forEach(f => (nombresJugadores[f.id] = f.nombre));
+      return `
+        <h2>Jugadores (${filas.length})</h2>
+        ${esOrganizador() ? `
+          <div class="tarjeta">
+            <label for="nuevo-jugador" style="margin-top:0">Agregar jugador</label>
+            <div class="fila">
+              <input id="nuevo-jugador" placeholder="Nombre o apodo (ej: Juan 4B)">
+              <button onclick="agregarJugador()">Agregar</button>
+            </div>
+          </div>` : ""}
+        <div class="tarjeta">
+          ${filas.length === 0 ? `<p class="gris centro">Todavía no hay jugadores.</p>` : ""}
+          ${filas.map(f => `
+            <div class="jugador-form">
+              <div class="n">${esc(f.nombre)}
+                <div class="gris">${f.jugados} PJ · ${f.ganados} PG · ${f.goles} goles</div></div>
+              ${esOrganizador() ? `
+                <button class="secundario chico" onclick="renombrarJugador(${f.id})">✏️</button>
+                <button class="secundario chico" onclick="borrarJugador(${f.id})">🗑️</button>` : ""}
+            </div>`).join("")}
+        </div>`;
+    }
+
+    async function agregarJugador() {
+      const nombre = document.getElementById("nuevo-jugador").value.trim();
+      if (!nombre) return aviso("Escribí un nombre");
+      try {
+        await accion("agregar_jugador", { p_nombre: nombre });
+        aviso("✅ " + nombre + " agregado");
+        mostrar();
+      } catch (e) { aviso("❌ " + e.message); }
+    }
+
+    const nombresJugadores = {};
+
+    async function renombrarJugador(id) {
+      const nombre = prompt("Nuevo nombre:", nombresJugadores[id] || "");
+      if (!nombre || !nombre.trim()) return;
+      try {
+        await accion("renombrar_jugador", { p_id: id, p_nombre: nombre });
+        aviso("✅ Nombre cambiado");
+        mostrar();
+      } catch (e) { aviso("❌ " + e.message); }
+    }
+
+    async function borrarJugador(id) {
+      if (!confirm("¿Borrar este jugador?")) return;
+      try {
+        await accion("borrar_jugador", { p_id: id });
+        aviso("Jugador borrado");
+        mostrar();
+      } catch (e) { aviso("❌ " + e.message); }
+    }
+
+    // ---------- ORGANIZADOR (PIN) ----------
+    function pantallaOrganizador() {
+      if (!esOrganizador()) {
+        return `
+          <h2>🔒 Entrar como organizador</h2>
+          <div class="tarjeta">
+            <p class="gris" style="margin-top:0">Cualquiera puede ver el ranking y los partidos.
+              Para cargar o editar datos necesitás el PIN del organizador.</p>
+            <label for="pin">PIN</label>
+            <input id="pin" type="password" inputmode="numeric" placeholder="••••">
+            <button class="ancho" style="margin-top:12px" onclick="entrar()">Entrar</button>
+          </div>`;
+      }
+      return `
+        <h2>🔓 Sos organizador</h2>
+        <div class="tarjeta">
+          <p style="margin-top:0">Ya podés cargar partidos (botón <b>＋ Partido</b>), agregar jugadores y editar.</p>
+          <button class="secundario ancho" onclick="salir()">Salir del modo organizador</button>
+        </div>
+        <div class="tarjeta">
+          <b>Cambiar el PIN</b>
+          <label for="pin-nuevo">PIN nuevo (mínimo 4 caracteres)</label>
+          <input id="pin-nuevo" type="password">
+          <button class="ancho" style="margin-top:12px" onclick="cambiarPin()">Cambiar PIN</button>
+        </div>`;
+    }
+
+    async function entrar() {
+      const pin = document.getElementById("pin").value;
+      const { data, error } = await db.rpc("verificar_pin", { p_pin: pin });
+      if (error) return aviso("❌ " + error.message);
+      if (!data) return aviso("❌ PIN incorrecto");
+      localStorage.setItem("pin", pin);
+      aviso("🔓 ¡Listo! Ya sos organizador");
+      actualizarEncabezado();
+      mostrar();
+    }
+
+    function salir() {
+      localStorage.removeItem("pin");
+      actualizarEncabezado();
+      mostrar();
+    }
+
+    async function cambiarPin() {
+      const nuevo = document.getElementById("pin-nuevo").value;
+      try {
+        await accion("cambiar_pin", { p_pin_nuevo: nuevo });
+        localStorage.setItem("pin", nuevo);
+        aviso("✅ PIN cambiado. Pasáselo solo a quien cargue partidos.");
+        document.getElementById("pin-nuevo").value = "";
+      } catch (e) { aviso("❌ " + e.message); }
+    }
+
+
+    /* =====================================================================
+       4) NAVEGACIÓN: según lo que diga la dirección (#ranking, #partidos...) muestra una pantalla
+       ===================================================================== */
+    function actualizarEncabezado() {
+      document.getElementById("boton-organizador").textContent = esOrganizador() ? "🔓 Organizador" : "🔒 Organizador";
+    }
+
+    async function mostrar() {
+      const [seccion, extra] = (location.hash.slice(1) || "ranking").split("/");
+      document.querySelectorAll("nav a").forEach(a =>
+        a.classList.toggle("activa", a.dataset.seccion === seccion ||
+          (seccion === "partido" && a.dataset.seccion === "partidos")));
+      document.getElementById("boton-nuevo").style.display =
+        esOrganizador() && ["ranking", "partidos"].includes(seccion) ? "inline-block" : "none";
+
+      try {
+        let html;
+        if (seccion === "partidos") html = await pantallaPartidos();
+        else if (seccion === "partido") html = await pantallaDetalle(Number(extra));
+        else if (seccion === "nuevo") html = await pantallaFormulario(null);
+        else if (seccion === "editar") html = await pantallaFormulario(Number(extra));
+        else if (seccion === "jugadores") html = await pantallaJugadores();
+        else if (seccion === "organizador") html = pantallaOrganizador();
+        else html = await pantallaRanking(extra);
+        vista.innerHTML = html;
+      } catch (e) {
+        console.error(e);
+        vista.innerHTML = `<div class="tarjeta"><b>No se pudo conectar con la base de datos.</b>
+          <p class="gris">${esc(e.message)}</p>
+          <p class="gris">Revisá tu internet y que SUPABASE_URL y SUPABASE_KEY estén bien copiadas.</p></div>`;
+      }
+    }
+
+    window.addEventListener("hashchange", () => { window.scrollTo(0, 0); mostrar(); });
+    actualizarEncabezado();
+    mostrar();
+
+    // Permite "instalar" la app en el celular (Agregar a pantalla de inicio)
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("sw.js");
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "TCN Fútbol",
+  "short_name": "TCN Fútbol",
+  "description": "Partidos, goles y ranking de los vecinos",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f6f2",
+  "theme_color": "#14532d",
+  "lang": "es",
+  "icons": [
+    { "src": "icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
