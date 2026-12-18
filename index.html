@@ -56,7 +56,16 @@
       font: inherit; border: none; border-radius: 10px; padding: 12px 16px; cursor: pointer;
       background: var(--verde); color: #fff; font-weight: 600; text-decoration: none; display: inline-block;
     }
-    button.secundario { background: #fff; color: var(--texto); border: 1px solid var(--borde); }
+    button.secundario, .boton.secundario { background: #fff; color: var(--texto); border: 1px solid var(--borde); }
+    .boton.ancho { text-align: center; }
+    :where(main) a:where(:not(.tarjeta)) { color: var(--verde-oscuro); font-weight: 600; }
+    /* Botón "← Volver" con forma de píldora */
+    a.volver {
+      display: inline-flex; align-items: center; gap: 6px; margin-bottom: 14px;
+      padding: 8px 16px; border-radius: 20px; background: #fff; border: 1px solid var(--borde);
+      color: var(--verde-oscuro); font-weight: 600; font-size: 15px; text-decoration: none;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08);
+    }
     button.peligro { background: var(--rojo); }
     button.chico { padding: 6px 10px; font-size: 14px; }
     button:disabled { opacity: .5; }
@@ -321,7 +330,7 @@
         .join("");
 
       return `
-        <p><a href="#partidos">← Volver a partidos</a></p>
+        <a class="volver" href="#partidos">← Volver a partidos</a>
         <div class="tarjeta">
           <div class="gris centro">📅 ${fechaYHora(p)}</div>
           <div class="marcador" style="margin:12px 0">
@@ -425,7 +434,8 @@
         </div>
 
         <button class="ancho" id="guardar" onclick="guardarPartido()">💾 Guardar partido</button>
-        <p class="centro"><a href="${borrador.id ? "#partido/" + borrador.id : "#partidos"}">Cancelar</a></p>`;
+        <a class="boton secundario ancho" style="margin-top:10px"
+           href="${borrador.id ? "#partido/" + borrador.id : "#partidos"}">Cancelar</a>`;
     }
 
     function redibujarFormulario() { vista.innerHTML = htmlFormulario(); }
