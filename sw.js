@@ -1,6 +1,6 @@
 // Service worker mínimo: permite instalar la app y que abra rápido.
 // Siempre intenta traer la versión nueva de internet; si no hay conexión, usa la guardada.
-const CACHE = "futbol-v3";
+const CACHE = "futbol-v4";
 const ARCHIVOS = ["./", "./index.html", "./manifest.json", "./icono-192.png", "./icono-512.png"];
 
 self.addEventListener("install", e => {
