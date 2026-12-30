@@ -83,13 +83,28 @@
       text-decoration: none; font-weight: 600; }
     .pestanas a.activa { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 
+    /* Selector de tipo de partido (Largo / Corto) */
+    .pestanas button { flex: 1; background: transparent; color: var(--texto); padding: 10px 4px; border-radius: 9px; }
+    .pestanas button.activa { background: #fff; color: var(--verde-oscuro); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+    .etiqueta.tipo { background: #e0e7ff; color: #3730a3; margin-left: 4px; }
+
+    /* Ayuda de cómo se suman los puntos */
+    details.ayuda { background: #fff; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08); font-size: 15px; }
+    details.ayuda summary { font-weight: 600; cursor: pointer; color: var(--verde-oscuro); }
+    details.ayuda ul { margin: 8px 0 0; padding-left: 20px; }
+
     /* Tabla de ranking */
     table { width: 100%; border-collapse: collapse; }
     th { font-size: 12px; color: var(--gris); font-weight: 600; text-align: center; padding: 6px 2px; }
     td { padding: 10px 2px; border-top: 1px solid var(--borde); text-align: center; }
     td.nombre, th.nombre { text-align: left; padding-left: 4px; }
     td.pos { width: 34px; font-weight: 700; }
-    td.fuerte { font-weight: 700; color: var(--verde-oscuro); font-size: 18px; }
+    td.fuerte { font-weight: 800; color: var(--verde-oscuro); font-size: 18px; }
+    th.fuerte { color: var(--verde-oscuro); font-weight: 800; }
+    .tabla-ganadores th, .tabla-ganadores td { padding-left: 1px; padding-right: 1px; }
+    .tabla-ganadores td { font-size: 14px; }
+    .tabla-ganadores td.fuerte { font-size: 18px; }
 
     /* Partidos */
     .marcador { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -270,17 +285,30 @@
       }
 
       if (tipo === "ganadores") {
-        filas.sort((x, y) => y.ganados - x.ganados || (y.ganados / y.jugados) - (x.ganados / x.jugados)
+        // Orden: más puntos primero; si empatan en puntos, desempata la efectividad (%)
+        const efectividad = f => f.ganados / f.jugados;
+        filas.sort((x, y) => y.puntos - x.puntos || efectividad(y) - efectividad(x)
           || x.nombre.localeCompare(y.nombre));
-        const lista = conPosiciones(filas, f => f.ganados);
-        html += `<div class="tarjeta"><table>
-          <tr><th></th><th class="nombre">Jugador</th><th>PG</th><th>PJ</th><th>PE</th><th>PP</th><th>%</th></tr>
+        const lista = conPosiciones(filas, f => f.puntos + "|" + efectividad(f));
+        html += `<div class="tarjeta"><table class="tabla-ganadores">
+          <tr><th></th><th class="nombre">Jugador</th><th class="fuerte">Pts</th><th>PG</th><th>PGL</th><th>PGC</th>
+            <th>PJ</th><th>PP</th><th>%</th></tr>
           ${lista.map(f => `<tr>
             <td class="pos">${medalla(f.pos)}</td><td class="nombre">${esc(f.nombre)}</td>
-            <td class="fuerte">${f.ganados}</td><td>${f.jugados}</td><td>${f.empatados}</td><td>${f.perdidos}</td>
-            <td>${Math.round(100 * f.ganados / f.jugados)}%</td></tr>`).join("")}
+            <td class="fuerte">${f.puntos}</td><td>${f.ganados}</td><td>${f.ganados_largos}</td><td>${f.ganados_cortos}</td>
+            <td>${f.jugados}</td><td>${f.perdidos}</td>
+            <td>${Math.round(100 * efectividad(f))}%</td></tr>`).join("")}
         </table></div>
-        <p class="gris">PG: ganados · PJ: jugados · PE: empatados · PP: perdidos · %: efectividad</p>`;
+        <details class="ayuda">
+          <summary>❓ ¿Cómo se suman los puntos?</summary>
+          <ul>
+            <li>Partido <b>Largo</b> ganado: <b>2 puntos</b>.</li>
+            <li>Partido <b>Corto</b> ganado: <b>1 punto</b>.</li>
+            <li>Empate o derrota: 0 puntos.</li>
+            <li>Si dos jugadores tienen los mismos puntos, va primero el de mejor efectividad (%).</li>
+          </ul>
+        </details>
+        <p class="gris">Pts: puntos · PG: ganados · PGL: ganados largos · PGC: ganados cortos · PJ: jugados · PP: perdidos · %: efectividad (ganados ÷ jugados)</p>`;
       } else {
         filas.sort((x, y) => y.goles - x.goles || (y.goles / y.jugados) - (x.goles / x.jugados)
           || x.nombre.localeCompare(y.nombre));
@@ -313,8 +341,7 @@
             <div class="goles">${p.goles_a} - ${p.goles_b}</div>
             <div class="equipo b punto-b">${esc(NOMBRE_B)}</div>
           </div>
-          <span class="etiqueta">${resultadoTexto(p)}</span>
-          ${p.comentario ? `<div class="gris" style="margin-top:6px">💬 ${esc(p.comentario)}</div>` : ""}
+          <span class="etiqueta">${resultadoTexto(p)}</span><span class="etiqueta tipo">${esc(p.tipo)}</span>
         </a>`).join("");
     }
 
@@ -338,8 +365,7 @@
             <div class="goles">${p.goles_a} - ${p.goles_b}</div>
             <div class="equipo b punto-b">${esc(NOMBRE_B)}</div>
           </div>
-          <div class="centro"><span class="etiqueta">${resultadoTexto(p)}</span></div>
-          ${p.comentario ? `<p class="gris centro">💬 ${esc(p.comentario)}</p>` : ""}
+          <div class="centro"><span class="etiqueta">${resultadoTexto(p)}</span><span class="etiqueta tipo">Partido ${esc(p.tipo).toLowerCase()}</span></div>
         </div>
         <div class="tarjeta dos-columnas">
           <div><b class="punto-a">${esc(NOMBRE_A)}</b><ul>${listaEquipo("A")}</ul></div>
@@ -370,14 +396,14 @@
         <a href="#organizador">entrar como organizador</a>.</div>`;
 
       const jugadores = await leer(db.from("jugadores").select("id, nombre").order("nombre"));
-      borrador = { id: id || null, fecha: hoy(), hora: horaAhora(), comentario: "", elegidos: {}, jugadores };
+      borrador = { id: id || null, fecha: hoy(), hora: horaAhora(), tipo: "", elegidos: {}, jugadores };
 
       if (id) {
         const p = (await leer(db.from("partidos").select("*").eq("id", id)))[0];
         if (!p) return `<div class="tarjeta">Ese partido no existe.</div>`;
         borrador.fecha = p.fecha;
         borrador.hora = p.hora ? p.hora.slice(0, 5) : "";
-        borrador.comentario = p.comentario || "";
+        borrador.tipo = p.tipo;
         const jugaron = await leer(db.from("participaciones").select("*").eq("partido_id", id));
         jugaron.forEach(j => (borrador.elegidos[j.jugador_id] = { equipo: j.equipo, goles: j.goles }));
       }
@@ -404,9 +430,11 @@
           <input type="date" id="fecha" value="${borrador.fecha}" oninput="borrador.fecha=this.value">
           <label for="hora">Hora</label>
           <input type="time" id="hora" value="${borrador.hora}" oninput="borrador.hora=this.value">
-          <label for="comentario">Comentario (opcional)</label>
-          <input id="comentario" value="${esc(borrador.comentario)}" placeholder="Ej: partidazo bajo la lluvia"
-                 oninput="borrador.comentario=this.value">
+          <label>Tipo de partido</label>
+          <div class="pestanas" style="margin-bottom:0">
+            ${["Largo", "Corto"].map(t => `<button type="button" class="${borrador.tipo === t ? "activa" : ""}"
+              onclick="elegirTipo('${t}')">${t === "Largo" ? "Largo · 2 pts" : "Corto · 1 pt"}</button>`).join("")}
+          </div>
         </div>
 
         <div class="tarjeta">
@@ -447,6 +475,11 @@
       redibujarFormulario();
     }
 
+    function elegirTipo(tipo) {
+      borrador.tipo = tipo;
+      redibujarFormulario();
+    }
+
     function cambiarGoles(jugadorId, cuanto) {
       const e = borrador.elegidos[jugadorId];
       e.goles = Math.max(0, e.goles + cuanto);
@@ -472,10 +505,11 @@
       }
       if (!borrador.fecha) return aviso("Poné la fecha del partido");
       if (!borrador.hora) return aviso("Poné la hora del partido");
+      if (!borrador.tipo) return aviso("Elegí el tipo de partido: Largo o Corto");
       document.getElementById("guardar").disabled = true;
       try {
         const id = await accion("guardar_partido", {
-          p_id: borrador.id, p_fecha: borrador.fecha, p_hora: borrador.hora, p_comentario: borrador.comentario || null, p_jugadores: lista
+          p_id: borrador.id, p_fecha: borrador.fecha, p_hora: borrador.hora, p_tipo: borrador.tipo, p_jugadores: lista
         });
         aviso("✅ Partido guardado");
         location.hash = "#partido/" + id;
@@ -504,7 +538,7 @@
           ${filas.map(f => `
             <div class="jugador-form">
               <div class="n">${esc(f.nombre)}
-                <div class="gris">${f.jugados} PJ · ${f.ganados} PG · ${f.goles} goles</div></div>
+                <div class="gris">${f.puntos} pts · ${f.jugados} PJ · ${f.ganados} PG · ${f.goles} goles</div></div>
               ${esOrganizador() ? `
                 <button class="secundario chico" onclick="renombrarJugador(${f.id})">✏️</button>
                 <button class="secundario chico" onclick="borrarJugador(${f.id})">🗑️</button>` : ""}
